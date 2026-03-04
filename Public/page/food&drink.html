@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food & Drinks — CinemaAccess</title>
+    <link rel="stylesheet" href="../css/index.css">
+    <link rel="stylesheet" href="../css/food&drink.css">
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
+</head>
+
+<body>
+    <header>
+        <div class="logo" onclick="returnToHomepage()" style="cursor: pointer;"><span class="mark" aria-hidden></span>CinemaAccess</div>
+        <nav>
+            <a href="#" class="active">Food & Drinks</a>
+            <a href="#" onclick="theCube()">The Cube</a>
+        </nav>
+        <div class="cta">
+            <button class="btn" onclick="login()">LOGIN</button>
+            <!-- <button class="btn primary">Get the App</button> -->
+        </div>
+    </header>
+
+    <main>
+        <div class="page-wrapper">
+            <div class="title-section">
+                <button class="back-btn" onclick="history.back()">
+                    <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px"
+                        fill="#FFFFFF">
+                        <path d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z" />
+                    </svg>
+                    <span>Go Back</span>
+                </button>
+                <h1 class="page-title">Food & Drinks</h1>
+            </div>
+            <div class="foodcontainer">
+                <div class="loading">Loading products...</div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+                <strong>Company</strong>
+                <div style="margin-top:8px;color:#666;font-size:14px">About • Ticket prices • Experiences</div>
+            </div>
+            <div>
+                <strong>Contact</strong>
+                <div style="margin-top:8px;color:#666;font-size:14px">Contact us • Self help</div>
+            </div>
+            <div>
+                <strong>Social</strong>
+                <div style="margin-top:8px;color:#666;font-size:14px">Twitter • Instagram • Facebook</div>
+            </div>
+        </div>
+        <div style="margin-top:22px;color:#666;font-size:13px">&copy; CinemaAccess</div>
+    </footer>
+
+    <div id="checkoutSection" class="checkout-section">
+        <div class="checkout-header">
+            <h2>Your Cart</h2>
+            <button class="close-btn" onclick="hideCheckout()">Close</button>
+        </div>
+
+        <div id="cartItems">
+            
+        </div>
+
+        <div class="checkout-total">
+            <span>Total:</span>
+            <span id="checkoutTotal">₦0</span>
+        </div>
+
+        <button class="proceed-btn" onclick="proceedPayment()">Proceed to Payment</button>
+    </div>
+
+</body>
+
+</html>
+<script src="../javascript/food&drink.js"></script>

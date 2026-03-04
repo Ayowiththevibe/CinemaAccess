@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The Cube — CinemaAccess</title>
+    <link rel="stylesheet" href="../css/viewmovie.css">
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
+
+</head>
+
+<body>
+    <header>
+        <div class="logo" onclick="returnToHomepage()" style="cursor: pointer;"><span class="mark"
+                aria-hidden></span>CinemaAccess</div>
+        <nav>
+            <a href="#" onclick="fooddrink()">Food & Drinks</a>
+            <a href="#" onclick="theCube()">The Cube</a>
+        </nav>
+        <div class="cta">
+            <button class="btn" onclick="login()">LOGIN</button>
+            <!-- <button class="btn primary">Get the App</button> -->
+        </div>
+    </header>
+
+    <main>
+
+        <button class="back-btn" onclick="history.back()">
+            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#FFFFFF">
+                <path d="M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z" />
+            </svg>
+            <span>Go Back</span>
+        </button>
+
+        <div id="movieContainers">
+
+        </div>
+
+
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <div>
+                <strong>Company</strong>
+                <div>About • Ticket prices • Experiences</div>
+            </div>
+            <div>
+                <strong>Contact</strong>
+                <div>Contact us • Self help</div>
+            </div>
+            <div>
+                <strong>Social</strong>
+                <div>Twitter • Instagram • Facebook</div>
+            </div>
+        </div>
+        <div class="footer-copyright">&copy; CinemaAccess</div>
+    </footer>
+</body>
+
+</html>
+<script src="../javascript/openmovie.js"></script>

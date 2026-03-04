@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CinemaAccess</title>
+  <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
+  <link rel="stylesheet" href="css/index.css">
+</head>
+
+<body>
+  <header>
+    <div class="logo"><span class="mark" aria-hidden></span>CinemaAccess</div>
+    <nav>
+      <a href="#" onclick="fooddrink()">Food & Drinks</a>
+      <a href="#" onclick="theCube()">The Cube</a>
+    </nav>
+    <div class="cta">
+      <button class="btn" onclick="login()">LOGIN</button>
+      <!-- <button class="btn primary">Get the App</button> -->
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+
+    </div>
+
+    <section class="section">
+      <h2>Now Showing & Coming Soon</h2>
+
+      <div class="shell">
+        <div class="container2">
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="vipsection">
+    <div class="vip-container">
+      <div class="vip-image-section">
+        <div class="vip-image">
+          <div class="image-placeholder">
+            <!-- Image would go here -->
+          </div>
+          <div class="image-overlay">
+            <div class="overlay-title">
+              <div class="home">FEEL AT HOME:</div>
+              <div class="vip">A VIP EXPERIENCE</div>
+            </div>
+
+            <div class="cube-logo">
+              <span class="book-text">BOOK</span>
+              <div class="cube-icon"></div>
+              <span class="cube-text">the CUBE</span>
+              <span class="book-text">TODAY</span>
+            </div>
+          </div>
+
+          <div class="location-badge">
+            <span class="location-icon">📍</span>
+            <span>ABUJA, IBADAN AND LAGOS</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="vip-content">
+        <h2>Your VIP Escape</h2>
+        <p>
+          Transform your movie night into an intimate, unforgettable celebration. Book your exclusive screening in our
+          Cube—a private cinema experience featuring plush recliners, cozy blankets, gourmet food, refreshing drinks,
+          and unlimited popcorn. Indulge in the ultimate VIP experience designed for comfort, and cinematic magic.
+        </p>
+        <a href="#" class="book-button" onclick="theCubePage()">Book Now</a>
+      </div>
+    </div>
+
+
+    <footer>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <strong>Company</strong>
+          <div style="margin-top:8px;color:var(--muted);font-size:14px">About • Ticket prices • Experiences</div>
+        </div>
+        <div>
+          <strong>Contact</strong>
+          <div style="margin-top:8px;color:var(--muted);font-size:14px">Contact us • Self help</div>
+        </div>
+        <div>
+          <strong>Social</strong>
+          <div style="margin-top:8px;color:var(--muted);font-size:14px">Twitter • Instagram • Facebook</div>
+        </div>
+      </div>
+      <div style="margin-top:22px;color:var(--muted);font-size:13px">&copy; CinemaAccess</div>
+    </footer>
+  </div>
+
+  
+
+</body>
+
+</html>
+<script src="./javascript/landingpage.js"></script>

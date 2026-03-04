@@ -1,0 +1,506 @@
+:root {
+    --accent: #ffffff;
+    --brand: #0b1221;
+    --muted: rgba(255, 255, 255, 0.7);
+    --card-bg: rgba(255, 255, 255, 0.04);
+    --glass: rgba(255, 255, 255, 0.06);
+    --gap: 18px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    background: linear-gradient(180deg, #071021 0%, #071827 60%);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.login-container {
+    width: 100%;
+    max-width: 440px;
+    background: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 48px 40px;
+    backdrop-filter: blur(10px);
+}
+
+.back-button {
+            position: absolute;
+            top: 24px;
+            left: 24px;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: var(--accent);
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .back-button:hover {
+            background: var(--glass);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+.logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 36px;
+}
+
+.logo .mark {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #ff3d00, #ff8a00);
+}
+
+.logo-text {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    text-align: center;
+}
+
+.subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    text-align: center;
+    margin-bottom: 5px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--accent);
+}
+
+input {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--glass);
+    color: var(--accent);
+    font-size: 14px;
+    transition: all 0.3s ease;
+}
+
+input:focus {
+    outline: none;
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+input::placeholder {
+    color: var(--muted);
+}
+
+.forgot-password {
+    text-align: right;
+    margin-top: 8px;
+}
+
+.forgot-password a {
+    color: var(--muted);
+    font-size: 13px;
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+.forgot-password a:hover {
+    color: var(--accent);
+}
+
+.btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 15px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-top: 24px;
+}
+
+.btn.primary {
+    background: var(--accent);
+    color: #071021;
+}
+
+.btn.primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px rgba(255, 255, 255, 0.2);
+}
+
+.divider {
+    display: flex;
+    align-items: center;
+    margin: 28px 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.divider::before,
+.divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.divider span {
+    padding: 0 16px;
+}
+
+.social-login {
+    display: flex;
+    gap: 12px;
+}
+
+.social-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: transparent;
+    color: var(--accent);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.social-btn:hover {
+    background: var(--glass);
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+.signup-link {
+    text-align: center;
+    margin-top: 28px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.signup-link a {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+    transition: opacity 0.3s ease;
+}
+
+.signup-link a:hover {
+    opacity: 0.8;
+}
+
+/* Tablet Landscape & Small Desktop (768px - 1024px) */
+@media (max-width: 1024px) {
+    .login-container {
+        max-width: 400px;
+        padding: 48px 36px;
+    }
+
+    h1 {
+        font-size: 26px;
+    }
+
+    .form-group {
+        margin-bottom: 18px;
+    }
+
+    .btn-login {
+        padding: 12px 24px;
+        font-size: 15px;
+    }
+}
+
+/* Tablet Portrait (600px - 768px) */
+@media (max-width: 768px) {
+    body {
+        padding: 12px;
+    }
+
+    .login-container {
+        max-width: 90%;
+        padding: 32px 24px;
+    }
+
+    .logo {
+        gap: 10px;
+        margin-bottom: 30px;
+    }
+
+    .logo .mark {
+        width: 44px;
+        height: 44px;
+    }
+
+    .logo-text {
+        font-size: 20px;
+    }
+
+    h1 {
+        font-size: 24px;
+    }
+
+    .subtitle {
+        font-size: 13px;
+    }
+
+    label {
+        font-size: 13px;
+    }
+
+    input,
+    select {
+        font-size: 15px;
+    }
+
+    .btn-login {
+        padding: 12px 20px;
+        font-size: 14px;
+    }
+
+    .social-login {
+        gap: 10px;
+    }
+
+    .social-btn {
+        font-size: 13px;
+    }
+}
+
+/* Mobile Landscape & Small Tablets (480px - 600px) */
+@media (max-width: 600px) {
+    .login-container {
+        padding: 24px 18px;
+    }
+
+    h1 {
+        font-size: 22px;
+    }
+
+    .form-group {
+        margin-bottom: 16px;
+    }
+
+    input,
+    select {
+        padding: 10px 12px;
+        font-size: 14px;
+    }
+
+    .btn-login {
+        padding: 11px 18px;
+        font-size: 13px;
+    }
+}
+
+/* Mobile Portrait (320px - 480px) */
+@media (max-width: 480px) {
+    body {
+        padding: 8px;
+    }
+
+    .back-button {
+        top: 12px;
+        left: 12px;
+        width: 32px;
+        height: 32px;
+    }
+
+    .login-container {
+        max-width: 100%;
+        padding: 24px 16px;
+        border-radius: 10px;
+    }
+
+    .logo {
+        gap: 8px;
+        margin-bottom: 24px;
+    }
+
+    .logo .mark {
+        width: 40px;
+        height: 40px;
+    }
+
+    .logo-text {
+        font-size: 18px;
+    }
+
+    h1 {
+        font-size: 20px;
+        margin-bottom: 6px;
+    }
+
+    .subtitle {
+        font-size: 12px;
+        margin-bottom: 4px;
+    }
+
+    label {
+        font-size: 12px;
+    }
+
+    input,
+    select {
+        padding: 10px;
+        font-size: 13px;
+        border-radius: 6px;
+    }
+
+    .form-group {
+        margin-bottom: 14px;
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 14px;
+    }
+
+    input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+    }
+
+    .remember-label {
+        font-size: 11px;
+    }
+
+    .forgot-password {
+        font-size: 11px;
+    }
+
+    .btn-login {
+        width: 100%;
+        padding: 11px 16px;
+        font-size: 13px;
+        border-radius: 6px;
+    }
+
+    .divider {
+        font-size: 12px;
+        margin: 14px 0;
+    }
+
+    .social-login {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .social-btn {
+        padding: 10px;
+        font-size: 12px;
+        border-radius: 6px;
+    }
+
+    .signup-link {
+        font-size: 12px;
+    }
+
+    .signup-link a {
+        font-size: 12px;
+    }
+}
+
+/* Extra Small Mobile (< 360px) */
+@media (max-width: 360px) {
+    body {
+        padding: 6px;
+    }
+
+    .back-button {
+        top: 10px;
+        left: 10px;
+        width: 30px;
+        height: 30px;
+    }
+
+    .login-container {
+        padding: 20px 14px;
+    }
+
+    .logo {
+        gap: 6px;
+        margin-bottom: 20px;
+    }
+
+    .logo .mark {
+        width: 36px;
+        height: 36px;
+    }
+
+    .logo-text {
+        font-size: 14px;
+    }
+
+    h1 {
+        font-size: 18px;
+    }
+
+    label {
+        font-size: 11px;
+    }
+
+    input,
+    select {
+        padding: 8px;
+        font-size: 12px;
+    }
+
+    .form-group {
+        margin-bottom: 12px;
+    }
+
+    .btn-login {
+        padding: 10px 12px;
+        font-size: 12px;
+    }
+
+    .social-btn {
+        padding: 8px;
+        font-size: 11px;
+    }
+
+    .signup-link {
+        font-size: 11px;
+    }
+}

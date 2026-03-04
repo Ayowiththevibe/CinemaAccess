@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>The Cube — FilmHouse</title>
+  <link rel="stylesheet" href="../css/thecube.css">
+  <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
+
+</head>
+
+<body>
+  <header>
+    <div class="logo" onclick="returnToHomepage()" style="cursor: pointer;"><span class="mark"
+                aria-hidden></span>CinemaAccess</div>
+    <nav>
+      <a href="#" onclick="fooddrink()">Food & Drinks</a>
+      <a href="#" class="active">The Cube</a>
+    </nav>
+    <div class="cta">
+      
+      <button class="btn" onclick="login()">LOGIN</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-left">
+        <div class="eyebrow">Reserve Theatre</div>
+        <h2>MAKE OUR CUBE ALL YOURS</h2>
+        <p class="lead">Host a Private Theatre Rental at Filmhouse cinema and invite your friends and family to watch a
+          movie on the big screen. It’s perfect for a birthday, corporate event, special occasion or an everyday
+          getaway. Please enter your contact details and our representative will be in touch.</p>
+      </div>
+
+      <aside>
+        <form class="reserve">
+          <div class="form-row">
+            <label for="fullname">Full name</label>
+            <input id="fullname" type="text" placeholder="Sarafa Ogunmekpon">
+          </div>
+
+          <div class="form-row">
+            <label for="phone">Phone number</label>
+            <input id="phone" name="phone" type="text" placeholder="+234">
+          </div>
+
+          <div class="form-row">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" placeholder="ogunmekpon@example.com">
+          </div>
+
+          <div class="form-row">
+            <label for="request">Request</label>
+            <textarea id="request" name="request" placeholder="Tell us about your event or any requirements"></textarea>
+          </div>
+
+          <div class="form-row">
+            <button class="btn-submit" id="sendbutton" type="button" onclick="sendRequest()">Send request</button>
+          </div>
+        </form>
+      </aside>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="footer-content">
+      <div>
+        <strong>Company</strong>
+        <div>About • Ticket prices • Experiences</div>
+      </div>
+      <div>
+        <strong>Contact</strong>
+        <div>Contact us • Self help</div>
+      </div>
+      <div>
+        <strong>Social</strong>
+        <div>Twitter • Instagram • Facebook</div>
+      </div>
+    </div>
+    <div class="footer-copyright">&copy; CinemaAccess</div>
+  </footer>
+</body>
+
+</html>
+<script src="../javascript/thecube.js"></script>
