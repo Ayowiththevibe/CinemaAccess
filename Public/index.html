@@ -7,6 +7,7 @@
   <title>CinemaAccess</title>
   <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-auth-compat.js"></script>
   <link rel="stylesheet" href="css/index.css">
 </head>
 
@@ -18,8 +19,8 @@
       <a href="#" onclick="theCube()">The Cube</a>
     </nav>
     <div class="cta">
+      <!-- Populated dynamically by auth state in landingpage.js -->
       <button class="btn" onclick="login()">LOGIN</button>
-      <!-- <button class="btn primary">Get the App</button> -->
     </div>
   </header>
 
@@ -97,8 +98,6 @@
       <div style="margin-top:22px;color:var(--muted);font-size:13px">&copy; CinemaAccess</div>
     </footer>
   </div>
-
-  
 
 </body>
 

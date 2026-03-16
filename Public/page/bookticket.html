@@ -7,10 +7,12 @@
     <title>Book Tickets — CinemaAccess</title>
     <link rel="stylesheet" href="../css/index.css">
     <link rel="stylesheet" href="../css/bookticket.css">
+    <link rel="stylesheet" href="../css/seatpicker.css">
     <script src="https://js.paystack.co/v1/inline.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-auth-compat.js"></script>
 </head>
 
 <body>
@@ -18,12 +20,11 @@
         <div class="logo" onclick="returnToHomepage()" style="cursor: pointer;"><span class="mark"
                 aria-hidden></span>CinemaAccess</div>
         <nav>
-            <a href="#" onclick="fooddrink()" class="active">Food & Drinks</a>
+            <a href="#" onclick="fooddrink()">Food & Drinks</a>
             <a href="#" onclick="theCube()">The Cube</a>
         </nav>
         <div class="cta">
-            <button class="btn" onclick="login()">LOGIN</button>
-            <!-- <button class="btn primary">Get the App</button> -->
+            <!-- Populated by auth state in bookticket.js -->
         </div>
     </header>
 
@@ -41,7 +42,6 @@
                 <h1 class="page-title">Complete Your Booking</h1>
             </div>
 
-
             <section class="booking-section">
                 <h2 class="section-title">🎬 Your Movie Ticket</h2>
                 <div id="ticketContainer" class="ticket-grid">
@@ -49,6 +49,7 @@
                 </div>
             </section>
 
+            <!-- Seat picker inserted here dynamically by bookticket.js -->
 
             <section class="booking-section">
                 <h2 class="section-title">🍿 Add Food & Drinks (Optional)</h2>
@@ -56,6 +57,7 @@
                     <div class="loading">Loading food & drinks...</div>
                 </div>
             </section>
+
         </div>
     </main>
 
@@ -84,9 +86,7 @@
                 <button class="close-btn" onclick="hideCheckout()">✕</button>
             </div>
 
-            <div id="cartItems" class="cart-items-list">
-
-            </div>
+            <div id="cartItems" class="cart-items-list"></div>
 
             <div class="checkout-total">
                 <span>Total:</span>
@@ -97,9 +97,7 @@
         </div>
     </div>
 
-
 </body>
 
 </html>
-
 <script src="../javascript/bookticket.js"></script>

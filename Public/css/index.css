@@ -579,6 +579,26 @@ footer {
     color: #000000;
 }
 
+.header-greeting {
+    color: rgba(255,255,255,0.7);
+    font-size: 13px;
+    margin-right: 4px;
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .header-greeting {
+        display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .cta .btn {
+        padding: 6px 8px !important;
+        font-size: 10px !important;
+    }
+}
+
 @media (max-width: 1024px) {
     .vip-container {
         grid-template-columns: 1fr;

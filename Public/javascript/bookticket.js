@@ -1,4 +1,3 @@
-// Your web app's Firebase configuration
 const firebaseConfig = {
     apiKey: "AIzaSyDenSLU1RCWSP54VduQo6ho6QTQEjHSBiI",
     authDomain: "cinemaaccess-6710a.firebaseapp.com",
@@ -11,34 +10,91 @@ const firebaseConfig = {
 
 const app = firebase.initializeApp(firebaseConfig);
 const database = firebase.database();
+const auth = firebase.auth();
 
-(function() {
+(function () {
     emailjs.init("TfRysiTv4AqrtGYIt");
 })();
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
 
 const cart = {};
 let allProducts = [];
 let currentMovie = null;
+let currentUser = null;
+let selectedSeats = [];       // array of seatIds the user is holding
+let seatHoldRefs = {};        // { seatId: databaseRef }
+let seatTimerInterval = null;
+let holdExpiresAt = null;
+let seatsListener = null;
 
+const MAX_SEATS = 6;
+const HOLD_DURATION_MS = 10 * 60 * 1000;
+const WARNING_MS = 2 * 60 * 1000;
 
-function getMovieIdFromURL() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const movieId = urlParams.get('movieId') || urlParams.get('movieIds') || urlParams.get('id');
-    console.log(window.location.search);
-    console.log(movieId);
-    return movieId;
+// ─── AUTH GATE ────────────────────────────────────────────────────────────────
+
+auth.onAuthStateChanged(function (user) {
+    if (user) {
+        currentUser = user;
+        updateHeader(user);
+        loadTicket();
+        foodDrinks();
+    } else {
+        // Not logged in — save current URL and redirect to login
+        sessionStorage.setItem('redirectAfterLogin', window.location.href);
+        location.href = './login.html';
+    }
+});
+
+function updateHeader(user) {
+    const ctaDiv = document.querySelector('.cta');
+    if (!ctaDiv) return;
+    const name = user.displayName || user.email.split('@')[0];
+    ctaDiv.innerHTML = `
+        <span style="color:rgba(255,255,255,0.7);font-size:13px;margin-right:4px;">Hi, <strong style="color:#fff">${name}</strong></span>
+        <button class="btn" onclick="logoutUser()" style="padding:8px 12px;font-size:12px;color:#ff6b6b;border-color:rgba(255,107,107,0.3);">Logout</button>
+    `;
 }
 
+function logoutUser() {
+    const confirm_ = confirm("Are you sure you want to log out?");
+    if (confirm_) {
+        releaseAllSeats();
+        auth.signOut().then(() => location.href = '../index.html');
+    }
+}
+
+// ─── URL PARAMS ───────────────────────────────────────────────────────────────
+
+function getParam(key) {
+    return new URLSearchParams(window.location.search).get(key);
+}
+
+function getShowtimeKey() {
+    // Build a unique key from movie + state + cinema + date + time
+    const movieId = getParam('movieId') || getParam('id');
+    const state   = getParam('state');
+    const cinema  = getParam('cinema');
+    const date    = getParam('showdate');
+    const time    = getParam('showtime');
+    if (!movieId || !state || !cinema || !date || !time) return null;
+    // Sanitize for Firebase key (no . # $ [ ] /)
+    const safe = str => str.replace(/[.#$[\]/\s]/g, '_');
+    return `${safe(movieId)}_${safe(state)}_${safe(cinema)}_${safe(date)}_${safe(time)}`;
+}
+
+// ─── LOAD TICKET ─────────────────────────────────────────────────────────────
 
 async function loadTicket() {
-    const movieId = getMovieIdFromURL();
+    const movieId = getParam('movieId') || getParam('movieIds') || getParam('id');
 
     if (!movieId) {
-        document.getElementById('ticketContainer').innerHTML = '<div class="loading" style="color: #e50914;">No movie selected. Please go back and select a movie.</div>';
+        document.getElementById('ticketContainer').innerHTML =
+            '<div class="loading" style="color:#e50914;">No movie selected. Please go back and select a movie.</div>';
         return;
     }
 
-    // If movie already loaded, just update UI (don't re-fetch)
     if (currentMovie && currentMovie.id === movieId) {
         renderTicket(currentMovie);
         return;
@@ -46,23 +102,14 @@ async function loadTicket() {
 
     document.getElementById('ticketContainer').innerHTML = '<div class="loading">Loading ticket...</div>';
 
-    // Try different Firebase paths
-    const paths = [
-        `showingNowMovies/${movieId}`,
-        `Movies/${movieId}`,
-        `comingSoonMovies/${movieId}`
-    ];
+    const paths = [`showingNowMovies/${movieId}`, `Movies/${movieId}`];
 
     for (let path of paths) {
         try {
-            console.log(`Trying Firebase path: ${path}`);
             let response = await fetch(`https://cinemaaccess-6710a-default-rtdb.firebaseio.com/${path}.json`);
             let movie = await response.json();
 
             if (movie && movie.title) {
-                console.log('✅ Movie found at:', path, movie);
-
-                // Store movie globally
                 currentMovie = {
                     id: movieId,
                     title: movie.title,
@@ -72,7 +119,6 @@ async function loadTicket() {
                     duration: movie.duration
                 };
 
-                // Create ticket product
                 const ticketId = `ticket-${movieId}`;
                 const ticketProduct = {
                     id: ticketId,
@@ -82,37 +128,26 @@ async function loadTicket() {
                     type: 'ticket'
                 };
 
-                // Add or update in allProducts (check both id AND type to avoid duplicates)
-                const existingIndex = allProducts.findIndex(p => p.id === ticketId && p.type === 'ticket');
-                if (existingIndex === -1) {
-                    allProducts.push(ticketProduct);
-                } else {
-                    allProducts[existingIndex] = ticketProduct;
-                }
+                const existingIndex = allProducts.findIndex(p => p.id === ticketId);
+                if (existingIndex === -1) allProducts.push(ticketProduct);
+                else allProducts[existingIndex] = ticketProduct;
 
                 renderTicket(currentMovie);
-                return; // Success, exit function
+
+                // Show seat picker below ticket info
+                renderSeatSection();
+                return;
             }
         } catch (error) {
-            console.log(`❌ Path ${path} failed:`, error.message);
+            console.log(`Path ${path} failed:`, error.message);
         }
     }
 
-    // If we get here, movie not found in any path
-    console.error('❌ Movie not found in any Firebase path. Movie ID:', movieId);
-    document.getElementById('ticketContainer').innerHTML = `
-        <div class="loading" style="color: #e50914;">
-            Movie not found (ID: ${movieId})<br>
-            <small style="font-size: 14px; color: #999;">Please check the movie ID or try selecting the movie again.</small>
-        </div>
-    `;
+    document.getElementById('ticketContainer').innerHTML =
+        '<div class="loading" style="color:#e50914;">Movie not found. Please go back and try again.</div>';
 }
 
-// Render ticket UI (separate from data fetching)
 function renderTicket(movie) {
-    const ticketId = `ticket-${movie.id}`;
-    const quantity = cart[ticketId] || 0;
-
     document.getElementById('ticketContainer').innerHTML = `
         <div class="product-card">
             <div class="product-image">
@@ -122,28 +157,318 @@ function renderTicket(movie) {
                 <h2>${movie.title}</h2>
                 ${movie.genre ? `<p class="movie-meta">${movie.genre}${movie.duration ? ' • ' + movie.duration : ''}</p>` : ''}
                 <div class="product-price">₦${movie.price.toLocaleString()} per ticket</div>
-                
-                <div class="button-area">
-                    <button class="btn-minus ${quantity === 0 ? 'hidden' : ''}" 
-                            onclick="removeFromCart('${ticketId}')">−</button>
-                    <span class="quantity ${quantity === 0 ? 'hidden' : ''}">${quantity}</span>
-                    <button class="btn-plus" onclick="addToCart('${ticketId}')">+</button>
+                <div style="margin-top:12px;font-size:13px;color:rgba(255,255,255,0.5);">
+                    Select up to ${MAX_SEATS} seats below — one ticket per seat
                 </div>
             </div>
         </div>
     `;
 }
 
-// ============================================
-// LOAD FOOD & DRINKS SECTION
-// ============================================
+// ─── SEAT PICKER ─────────────────────────────────────────────────────────────
+
+function renderSeatSection() {
+    const showtimeKey = getShowtimeKey();
+
+    // Build seat section HTML
+    const seatSection = document.createElement('section');
+    seatSection.className = 'booking-section';
+    seatSection.id = 'seatSection';
+    seatSection.innerHTML = `
+        <h2 class="section-title">💺 Pick Your Seat</h2>
+
+        ${!showtimeKey ? `
+            <div style="color:rgba(255,255,255,0.5);font-size:14px;padding:16px 0;">
+                No showtime info found. <a href="javascript:history.back()" style="color:#e8ff47;">Go back</a> and select your location and showtime first.
+            </div>
+        ` : `
+            <div class="seat-legend">
+                <span class="legend-item"><span class="seat-dot available"></span> Available</span>
+                <span class="legend-item"><span class="seat-dot held"></span> Held (10 min)</span>
+                <span class="legend-item"><span class="seat-dot taken"></span> Taken</span>
+                <span class="legend-item"><span class="seat-dot yours"></span> Your Seat</span>
+            </div>
+
+            <div class="screen-label">🎬 SCREEN</div>
+            <div class="seat-grid" id="seatGrid">
+                <div class="loading">Loading seats...</div>
+            </div>
+
+            <div id="seatStatus" class="seat-status"></div>
+            <div id="seatTimer" class="seat-timer" style="display:none;"></div>
+
+            <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,0.35);text-align:center;">
+                Seat holds expire after 10 minutes if payment is not completed.
+            </div>
+        `}
+    `;
+
+    // Insert after ticketContainer's parent section
+    const ticketSection = document.getElementById('ticketContainer').closest('section') ||
+                          document.getElementById('ticketContainer').parentElement;
+    ticketSection.after(seatSection);
+
+    if (showtimeKey) listenToSeats(showtimeKey);
+}
+
+function listenToSeats(showtimeKey) {
+    const seatsRef = database.ref(`seats/${showtimeKey}`);
+
+    // Detach any previous listener
+    if (seatsListener) seatsListener.off();
+    seatsListener = seatsRef;
+
+    seatsRef.on('value', function (snapshot) {
+        const seatsData = snapshot.val() || {};
+        renderSeatGrid(seatsData, showtimeKey);
+    }, function (error) {
+        console.error('Seats listener error:', error);
+        document.getElementById('seatGrid').innerHTML =
+            '<div style="color:#e50914;font-size:13px;">Could not load seats. Check your connection.</div>';
+    });
+}
+
+function renderSeatGrid(seatsData, showtimeKey) {
+    const grid = document.getElementById('seatGrid');
+    if (!grid) return;
+
+    const now = Date.now();
+    grid.innerHTML = '';
+
+    let unavailableCount = 0;
+
+    for (let i = 1; i <= 50; i++) {
+        const seatId = `seat_${i}`;
+        const seatData = seatsData[seatId];
+        const isYours = selectedSeats.includes(seatId);
+
+        let status = 'available';
+
+        if (seatData) {
+            if (seatData.status === 'taken') {
+                status = 'taken';
+                unavailableCount++;
+            } else if (seatData.status === 'held' && seatData.expiresAt > now) {
+                if (seatData.heldBy === currentUser.uid) {
+                    status = 'yours';
+                } else {
+                    status = 'held';
+                    unavailableCount++;
+                }
+            }
+        }
+
+        // If it's in our selectedSeats array, always show as yours
+        if (isYours && status !== 'taken') status = 'yours';
+
+        const btn = document.createElement('button');
+        btn.className = `seat ${status}`;
+        btn.textContent = i;
+        btn.dataset.seatId = seatId;
+        btn.disabled = (status === 'taken' || status === 'held');
+
+        if (status === 'yours') {
+            btn.onclick = () => releaseOneSeat(showtimeKey, seatId);
+            btn.title = 'Click to release this seat';
+        } else if (status === 'available') {
+            btn.onclick = () => holdSeat(showtimeKey, seatId);
+        }
+
+        grid.appendChild(btn);
+    }
+
+    // Update seat count label
+    updateSeatCountLabel();
+
+    // Sold out check
+    const statusEl = document.getElementById('seatStatus');
+    if (unavailableCount >= 50 && selectedSeats.length === 0) {
+        if (statusEl) {
+            statusEl.textContent = '🚫 This showing is sold out.';
+            statusEl.style.color = '#e50914';
+        }
+    }
+}
+
+function updateSeatCountLabel() {
+    const count = selectedSeats.length;
+    if (count === 0) {
+        updateSeatStatus('Click seats to select them. You can pick up to ' + MAX_SEATS + ' seats.');
+    } else {
+        const seatLabels = selectedSeats.map(s => s.replace('seat_', 'Seat ')).join(', ');
+        updateSeatStatus(`✅ ${count} seat${count > 1 ? 's' : ''} selected: ${seatLabels}`);
+    }
+}
+
+async function holdSeat(showtimeKey, seatId) {
+    if (!currentUser) return;
+
+    if (selectedSeats.length >= MAX_SEATS) {
+        updateSeatStatus(`⚠️ Maximum ${MAX_SEATS} seats per booking. Release a seat to pick another.`, true);
+        return;
+    }
+
+    const now = Date.now();
+    // All seats share the same expiry — reset timer from now on each new pick
+    const expiresAt = now + HOLD_DURATION_MS;
+    const seatRef = database.ref(`seats/${showtimeKey}/${seatId}`);
+
+    try {
+        const result = await seatRef.transaction(function (currentData) {
+            if (currentData === null || currentData.status === 'available') {
+                return { status: 'held', heldBy: currentUser.uid, heldAt: now, expiresAt };
+            } else if (currentData.status === 'held' && currentData.expiresAt <= now) {
+                return { status: 'held', heldBy: currentUser.uid, heldAt: now, expiresAt };
+            }
+            return; // abort — seat taken by someone else
+        });
+
+        if (result.committed) {
+            selectedSeats.push(seatId);
+            seatHoldRefs[seatId] = seatRef;
+            holdExpiresAt = expiresAt;
+
+            // Sync ticket count in cart with seat count
+            syncTicketCart();
+            showCheckout();
+            restartTimer(expiresAt);
+
+        } else {
+            updateSeatStatus('⚠️ That seat was just taken. Please pick another.', true);
+        }
+
+    } catch (error) {
+        console.error('Hold seat error:', error);
+        updateSeatStatus('Could not hold seat. Check your connection.', true);
+    }
+}
+
+async function releaseOneSeat(showtimeKey, seatId) {
+    const confirm_ = confirm(`Release Seat ${seatId.replace('seat_', '')}?`);
+    if (!confirm_) return;
+
+    const ref = seatHoldRefs[seatId];
+    if (ref) {
+        try {
+            await ref.transaction(function (data) {
+                if (data && data.heldBy === currentUser.uid && data.status === 'held') {
+                    return { status: 'available', heldBy: null, heldAt: null, expiresAt: null };
+                }
+                return data;
+            });
+        } catch (e) { console.log('Release error:', e); }
+        delete seatHoldRefs[seatId];
+    }
+
+    selectedSeats = selectedSeats.filter(s => s !== seatId);
+    syncTicketCart();
+
+    if (selectedSeats.length === 0) {
+        clearInterval(seatTimerInterval);
+        const timerEl = document.getElementById('seatTimer');
+        if (timerEl) timerEl.style.display = 'none';
+        hideCheckout();
+    }
+
+    updateSeatCountLabel();
+}
+
+async function releaseAllSeats() {
+    clearInterval(seatTimerInterval);
+    if (window._autoReleaseTimeout) clearTimeout(window._autoReleaseTimeout);
+
+    const releases = Object.entries(seatHoldRefs).map(([seatId, ref]) =>
+        ref.transaction(function (data) {
+            if (data && data.heldBy === currentUser?.uid && data.status === 'held') {
+                return { status: 'available', heldBy: null, heldAt: null, expiresAt: null };
+            }
+            return data;
+        }).catch(e => console.log('Release error:', e))
+    );
+
+    await Promise.all(releases);
+
+    selectedSeats = [];
+    seatHoldRefs = {};
+    holdExpiresAt = null;
+
+    const timerEl = document.getElementById('seatTimer');
+    if (timerEl) timerEl.style.display = 'none';
+}
+
+function syncTicketCart() {
+    const ticketId = `ticket-${currentMovie.id}`;
+    if (selectedSeats.length > 0) {
+        cart[ticketId] = selectedSeats.length;
+    } else {
+        delete cart[ticketId];
+    }
+    updateCartTotal();
+    updateSeatCountLabel();
+}
+
+function restartTimer(expiresAt) {
+    clearInterval(seatTimerInterval);
+    if (window._autoReleaseTimeout) clearTimeout(window._autoReleaseTimeout);
+
+    const timerEl = document.getElementById('seatTimer');
+    if (timerEl) timerEl.style.display = 'block';
+
+    let warnedAt2Min = false;
+
+    seatTimerInterval = setInterval(function () {
+        const remaining = expiresAt - Date.now();
+
+        if (remaining <= 0) {
+            clearInterval(seatTimerInterval);
+            if (timerEl) { timerEl.textContent = '⏰ Seat holds expired.'; timerEl.style.color = '#e50914'; }
+            autoExpireAllSeats();
+            return;
+        }
+
+        const mins = Math.floor(remaining / 60000);
+        const secs = Math.floor((remaining % 60000) / 1000);
+        if (timerEl) timerEl.textContent = `⏱ Seats held: ${mins}:${secs.toString().padStart(2, '0')} remaining`;
+
+        if (remaining <= WARNING_MS && !warnedAt2Min) {
+            warnedAt2Min = true;
+            if (timerEl) timerEl.style.color = '#ff8c00';
+            alert('⚠️ Only 2 minutes left to complete your payment! Your seats will be released if you don\'t pay in time.');
+        }
+
+        if (remaining <= 30000 && timerEl) timerEl.style.color = '#e50914';
+
+    }, 1000);
+
+    // Auto-release at expiry
+    window._autoReleaseTimeout = setTimeout(autoExpireAllSeats, expiresAt - Date.now());
+}
+
+async function autoExpireAllSeats() {
+    if (selectedSeats.length === 0) return;
+    await releaseAllSeats();
+    const ticketId = `ticket-${currentMovie.id}`;
+    delete cart[ticketId];
+    updateCartTotal();
+    hideCheckout();
+    updateSeatStatus('⏰ Your seat holds expired. Please pick seats again.', true);
+}
+
+function updateSeatStatus(msg, isError = false) {
+    const el = document.getElementById('seatStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isError ? '#e50914' : '#e8ff47';
+}
+
+// ─── FOOD & DRINKS ────────────────────────────────────────────────────────────
+
 async function foodDrinks() {
     document.querySelector('.foodcontainer').innerHTML = '<div class="loading">Loading food & drinks...</div>';
 
     try {
         let response = await fetch('https://cinemaaccess-6710a-default-rtdb.firebaseio.com/Food&Drinks.json');
         let data = await response.json();
-        console.log('Food & Drinks data:', data);
 
         if (!data) {
             document.querySelector('.foodcontainer').innerHTML = '<div class="loading">No food items available</div>';
@@ -160,12 +485,10 @@ async function foodDrinks() {
             type: 'food'
         }));
 
-        // FIXED: Clear old food items first, then add new ones (prevent duplicates)
         allProducts = allProducts.filter(p => p.type !== 'food');
         allProducts.push(...foodDrinksArray);
 
-        // Display food items
-        foodDrinksArray.forEach((foodObj, i) => {
+        foodDrinksArray.forEach((foodObj) => {
             let quantity = cart[foodObj.id] || 0;
             document.querySelector('.foodcontainer').innerHTML += `
                 <div class="product-card">
@@ -175,10 +498,8 @@ async function foodDrinks() {
                     <div class="product-info">
                         <h2>${foodObj.name}</h2>
                         <div class="product-price">₦${foodObj.price.toLocaleString()}</div>
-                        
                         <div class="button-area">
-                            <button class="btn-minus ${quantity === 0 ? 'hidden' : ''}" 
-                                    onclick="removeFromCart('${foodObj.id}')">−</button>
+                            <button class="btn-minus ${quantity === 0 ? 'hidden' : ''}" onclick="removeFromCart('${foodObj.id}')">−</button>
                             <span class="quantity ${quantity === 0 ? 'hidden' : ''}">${quantity}</span>
                             <button class="btn-plus" onclick="addToCart('${foodObj.id}')">+</button>
                         </div>
@@ -189,26 +510,20 @@ async function foodDrinks() {
 
     } catch (error) {
         console.error('Error loading food:', error);
-        document.querySelector('.foodcontainer').innerHTML = '<div class="loading" style="color: #e50914;">Error loading food items</div>';
+        document.querySelector('.foodcontainer').innerHTML =
+            '<div class="loading" style="color:#e50914;">Error loading food items</div>';
     }
 }
 
-// ============================================
-// CART FUNCTIONS
-// ============================================
-function addToCart(productId) {
-    if (!cart[productId]) {
-        cart[productId] = 1;
-    } else {
-        cart[productId]++;
-    }
+// ─── CART ─────────────────────────────────────────────────────────────────────
 
-    // FIXED: Only re-render the specific section, no full reload
+function addToCart(productId) {
+    cart[productId] = (cart[productId] || 0) + 1;
+
     const product = allProducts.find(p => p.id === productId);
     if (product && product.type === 'ticket') {
-        renderTicket(currentMovie); // Just update UI, don't re-fetch
+        renderTicket(currentMovie);
     } else {
-        // For food, just update the specific card instead of reloading everything
         updateFoodCard(productId);
     }
 
@@ -219,13 +534,9 @@ function addToCart(productId) {
 function removeFromCart(productId) {
     if (cart[productId]) {
         cart[productId]--;
-
-        if (cart[productId] === 0) {
-            delete cart[productId];
-        }
+        if (cart[productId] === 0) delete cart[productId];
     }
 
-    // FIXED: Only re-render the specific section
     const product = allProducts.find(p => p.id === productId);
     if (product && product.type === 'ticket') {
         renderTicket(currentMovie);
@@ -234,27 +545,16 @@ function removeFromCart(productId) {
     }
 
     updateCartTotal();
-
-    if (Object.keys(cart).length === 0) {
-        hideCheckout();
-    }
+    if (Object.keys(cart).length === 0) hideCheckout();
 }
 
-// Update single food card (faster than reloading all)
 function updateFoodCard(productId) {
-    const product = allProducts.find(p => p.id === productId);
-    if (!product) return;
-
     const quantity = cart[productId] || 0;
-    const cards = document.querySelectorAll('.foodcontainer .product-card');
-
-    // Find and update the specific card
-    cards.forEach(card => {
-        const cardButtons = card.querySelector('.button-area');
-        if (cardButtons && cardButtons.innerHTML.includes(productId)) {
-            cardButtons.innerHTML = `
-                <button class="btn-minus ${quantity === 0 ? 'hidden' : ''}" 
-                        onclick="removeFromCart('${productId}')">−</button>
+    document.querySelectorAll('.foodcontainer .product-card').forEach(card => {
+        const area = card.querySelector('.button-area');
+        if (area && area.innerHTML.includes(productId)) {
+            area.innerHTML = `
+                <button class="btn-minus ${quantity === 0 ? 'hidden' : ''}" onclick="removeFromCart('${productId}')">−</button>
                 <span class="quantity ${quantity === 0 ? 'hidden' : ''}">${quantity}</span>
                 <button class="btn-plus" onclick="addToCart('${productId}')">+</button>
             `;
@@ -263,18 +563,11 @@ function updateFoodCard(productId) {
 }
 
 function updateCartTotal() {
-    let totalItems = 0;
     let totalPrice = 0;
-
     for (let productId in cart) {
         let product = allProducts.find(p => p.id === productId);
-        if (product) {
-            let quantity = cart[productId];
-            totalItems += quantity;
-            totalPrice += product.price * quantity;
-        }
+        if (product) totalPrice += product.price * cart[productId];
     }
-
     updateCheckoutSection(totalPrice);
 }
 
@@ -287,9 +580,7 @@ function updateCheckoutSection(totalPrice) {
         if (product) {
             let quantity = cart[productId];
             let itemTotal = product.price * quantity;
-
             let icon = product.type === 'ticket' ? '🎬' : '🍿';
-
             cartItemsDiv.innerHTML += `
                 <div class="cart-item-row">
                     <span>${icon} ${product.name}</span>
@@ -299,17 +590,13 @@ function updateCheckoutSection(totalPrice) {
             `;
         }
     }
-
     document.getElementById('checkoutTotal').textContent = '₦' + totalPrice.toLocaleString();
 }
 
-function showCheckout() {
-    document.getElementById('checkoutSection').style.display = 'block';
-}
+function showCheckout() { document.getElementById('checkoutSection').style.display = 'block'; }
+function hideCheckout() { document.getElementById('checkoutSection').style.display = 'none'; }
 
-function hideCheckout() {
-    document.getElementById('checkoutSection').style.display = 'none';
-}
+// ─── PAYMENT ──────────────────────────────────────────────────────────────────
 
 function proceedPayment() {
     if (Object.keys(cart).length === 0) {
@@ -317,135 +604,39 @@ function proceedPayment() {
         return;
     }
 
-    let ticketCount = 0;
-    let foodCount = 0;
-
-    for (let productId in cart) {
-        let product = allProducts.find(p => p.id === productId);
-        if (product) {
-            if (product.type === 'ticket') {
-                ticketCount += cart[productId];
-            } else {
-                foodCount += cart[productId];
-            }
-        }
-    }
-
-    let total = document.getElementById('checkoutTotal').textContent;
-    let summary = `Order Summary:\n`;
-    summary += `Tickets: ${ticketCount}\n`;
-    summary += `Food & Drinks: ${foodCount}\n`;
-    summary += `Total: ${total}\n\n`;
-    summary += `Proceeding to payment...`;
-
-    let userconfirm = confirm(summary);
-    if (userconfirm) {
-        return openModal()
-    }
-}
-
-function openModal() {
-    let modal = document.createElement('div');
-    modal.id = 'emailModal';
-
-    modal.style.cssText = `
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        background: rgba(0, 0, 0, 0.95) !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        z-index: 999999 !important;
-    `;
-
-    modal.innerHTML = `
-        <div style="position: relative; background: #1a1a1a; padding: 40px; border-radius: 15px; width: 90%; max-width: 500px;">
-            <button id="closeModalBtn" style="
-                position: absolute;
-                top: 15px;
-                right: 15px;
-                background: #e50914;
-                border: none;
-                color: white;
-                font-size: 24px;
-                width: 40px;
-                height: 40px;
-                border-radius: 50%;
-                cursor: pointer;
-                font-weight: bold;
-            ">✕</button>
-            
-            <h2 style="color: white; margin-bottom: 30px;">Complete Booking</h2>
-            
-            <form class="reserve">
-            <h5> Please fill in your name and email address so we can send your ticket to your email address</h5>
-            <br>
-                <div style="margin-bottom: 20px;">
-                    <label style="color: #999; display: block; margin-bottom: 8px;">Full name</label>
-                    <input id="fullname" type="text" placeholder="Sarafa Ogunmekpon"
-                           style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #333; background: #2a2a2a; color: white;">
-                </div>
-
-                <div style="margin-bottom: 20px;">
-                    <label style="color: #999; display: block; margin-bottom: 8px;">Email address</label>
-                    <input id="email" name="email" type="email" placeholder="ogunmekpon@example.com"
-                           style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #333; background: #2a2a2a; color: white;">
-                </div>
-
-                <div>
-                    <button type="button" onclick="proceedToPayment()"
-                            style="width: 100%; padding: 15px; background: #22c55e; border: none; color: white; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer;">
-                        Done
-                    </button>
-                </div>
-            </form>
-        </div>
-    `;
-
-    document.body.appendChild(modal);
-    document.body.style.overflow = 'hidden';
-
-    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
-
-    modal.addEventListener('click', function (e) {
-        if (e.target === modal) {
-            closeModal();
-        }
-    });
-}
-
-function closeModal() {
-    const modal = document.getElementById('emailModal'); 
-    if (modal) {
-        modal.remove();
-        document.body.style.overflow = '';
-    }
-}
-
-function proceedToPayment() {
-    const fullname = document.getElementById('fullname').value;
-    const email = document.getElementById('email').value;
-
-    if (!fullname || !email) {
-        alert('Please fill in all fields');
+    const ticketId = `ticket-${currentMovie?.id}`;
+    const hasTicket = cart[ticketId] > 0;
+    if (hasTicket && selectedSeats.length === 0) {
+        alert('Please select at least one seat before proceeding to payment.');
         return;
     }
 
-    closeModal()
-    
-    paystackPayment(fullname, email);
+    let total = document.getElementById('checkoutTotal').textContent;
+    let ticketCount = 0, foodCount = 0;
+    for (let productId in cart) {
+        const product = allProducts.find(p => p.id === productId);
+        if (product) {
+            if (product.type === 'ticket') ticketCount += cart[productId];
+            else foodCount += cart[productId];
+        }
+    }
+
+    const seatLabels = selectedSeats.map(s => s.replace('seat_', 'Seat ')).join(', ');
+    const summary = `Order Summary:\nTickets: ${ticketCount}${seatLabels ? ` (${seatLabels})` : ''}\nFood & Drinks: ${foodCount}\nTotal: ${total}\n\nProceed to payment?`;
+    if (confirm(summary)) {
+        paystackPayment();
+    }
 }
 
-function paystackPayment(fullname, email) {
+function paystackPayment() {
+    const user = currentUser;
+    const email = user.email;
+    const name = user.displayName || user.email.split('@')[0];
+
     let totalPrice = 0;
     for (let productId in cart) {
-        let product = allProducts.find(p => p.id === productId);
-        if (product) {
-            totalPrice += product.price * cart[productId];
-        }
+        const product = allProducts.find(p => p.id === productId);
+        if (product) totalPrice += product.price * cart[productId];
     }
 
     const reference = 'CIN-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
@@ -455,124 +646,120 @@ function paystackPayment(fullname, email) {
         email: email,
         amount: Math.round(totalPrice * 100),
         ref: reference,
-        onClose: () => {
-            alert('Payment cancelled, you can always come back to complete your transaction');
+        onClose: function() {
+            alert('Payment cancelled. Your seats are still held — complete payment before your time runs out.');
         },
-        callback: (response) => {
-            let totalPrice = 0;
-            for (let productId in cart) {
-                let product = allProducts.find(p => p.id === productId);
-                if (product) {
-                    totalPrice += product.price * cart[productId];
-                }
-            }
-            
-            alert(`Your movie ticket payment was successful. Check your email: ${email} to see your movie ticket`);
-            handlePaymentSuccess(response, fullname, email, totalPrice).then(() => {
+        callback: function(response) {
+            handlePaymentSuccess(response, name, email, totalPrice).then(function() {
                 backToHome();
             });
         },
-        onError: (error) => {
-            alert("Error: ", error.message);
+        onError: function(error) {
+            alert('Payment error: ' + error.message);
         }
-    })
+    });
 
-
-    popup.openIframe()
+    popup.openIframe();
 }
 
+async function handlePaymentSuccess(response, name, email, totalPrice) {
+    const showtimeKey = getShowtimeKey();
 
-async function handlePaymentSuccess(response, fullname, email, totalPrice) {
-    
+    // Mark ALL held seats as permanently taken
+    if (selectedSeats.length > 0 && showtimeKey) {
+        const seatUpdates = {};
+        selectedSeats.forEach(seatId => {
+            seatUpdates[`seats/${showtimeKey}/${seatId}`] = {
+                status: 'taken',
+                takenBy: currentUser.uid,
+                takenAt: Date.now(),
+                reference: response.reference
+            };
+        });
+        try {
+            await database.ref().update(seatUpdates);
+            clearInterval(seatTimerInterval);
+            if (window._autoReleaseTimeout) clearTimeout(window._autoReleaseTimeout);
+        } catch (e) {
+            console.error('Could not mark seats as taken:', e);
+        }
+    }
+
+    // Build order items
     let orderItemsText = '';
     let orderItemsArray = [];
-    
     for (let productId in cart) {
-        let product = allProducts.find(p => p.id === productId);
+        const product = allProducts.find(p => p.id === productId);
         if (product) {
-            let quantity = cart[productId];
-            let itemTotal = product.price * quantity;
-            
-            let icon = product.type === 'ticket' ? '🎬' : '🍿';
+            const quantity = cart[productId];
+            const itemTotal = product.price * quantity;
+            const icon = product.type === 'ticket' ? '🎬' : '🍿';
             orderItemsText += `${icon} ${product.name} x${quantity} - ₦${itemTotal.toLocaleString()}\n`;
-            
-            orderItemsArray.push({
-                id: product.id,
-                name: product.name,
-                type: product.type,
-                quantity: quantity,
-                price: product.price,
-                total: itemTotal
-            });
+            orderItemsArray.push({ id: product.id, name: product.name, type: product.type, quantity, price: product.price, total: itemTotal });
         }
     }
 
-    // Email template parameters
-    const templateParams = {
-        customer_name: fullname,
-        customer_email: email,
+    const seatLabels = selectedSeats.map(s => s.replace('seat_', 'Seat ')).join(', ');
+
+    const orderData = {
         reference: response.reference,
-        total_amount: '₦' + totalPrice.toLocaleString(),
-        order_items: orderItemsText,
-        movie_title: currentMovie ? currentMovie.title : 'Cinema Ticket'
+        customer: { name, email },
+        seats: selectedSeats,
+        showtime: {
+            state: getParam('state'),
+            cinema: getParam('cinema'),
+            date: getParam('showdate'),
+            time: getParam('showtime')
+        },
+        items: orderItemsArray,
+        total: totalPrice,
+        movie: currentMovie ? currentMovie.title : null,
+        movieId: currentMovie ? currentMovie.id : null,
+        timestamp: Date.now(),
+        date: new Date().toISOString()
     };
 
-    // Send email via EmailJS
     try {
-        const emailResponse = await emailjs.send(
-            'service_jffx0nb',
-            'template_4yilclx',
-            templateParams
-        );
-        
-        console.log('✅ Email sent successfully!', emailResponse);
-    } catch (error) {
-        console.error('❌ Email failed to send:', error);
+        await database.ref(`orders/${currentUser.uid}/${response.reference}`).set(orderData);
+    } catch (e) {
+        console.error('Order save error:', e);
     }
 
-    // Save order to Firebase
     try {
-        const orderData = {
+        await emailjs.send('service_jffx0nb', 'template_4yilclx', {
+            customer_name: name,
+            customer_email: email,
             reference: response.reference,
-            customer: {
-                name: fullname,
-                email: email,
-            },
-            items: orderItemsArray,
-            total: totalPrice,
-            movie: currentMovie ? currentMovie.title : null,
-            timestamp: Date.now(),
-            date: new Date().toISOString()
-        };
-
-        await database.ref('orders/' + response.reference).set(orderData);
-        console.log('✅ Order saved to Firebase');
-    } catch (error) {
-        console.error('❌ Error saving order:', error);
+            total_amount: '₦' + totalPrice.toLocaleString(),
+            order_items: orderItemsText,
+            movie_title: currentMovie ? currentMovie.title : 'Cinema Ticket',
+            seat: seatLabels || 'N/A'
+        });
+    } catch (e) {
+        console.error('Email send error:', e);
     }
 
-    
+    alert(`Payment successful! 🎉\nSeats: ${seatLabels || 'N/A'}\nConfirmation sent to ${email}.\nView in My Orders.`);
 }
 
-function backToHome() {
-    location.href = '../index.html'
-}
+// ─── NAVIGATION ───────────────────────────────────────────────────────────────
 
-window.addEventListener('DOMContentLoaded', function () {
-    console.log('🎬 Page loaded, initializing booking page...');
-    loadTicket();
-    foodDrinks();
+function backToHome() { location.href = '../index.html'; }
+function returnToHomepage() { location.href = '../index.html'; }
+function fooddrink() { location.href = './food&drink.html'; }
+function theCube() { location.href = './thecube.html'; }
+function login() { location.href = './login.html'; }
+
+// Release seat if user closes/leaves the page without paying
+window.addEventListener('beforeunload', function () {
+    if (selectedSeats.length > 0) {
+        Object.entries(seatHoldRefs).forEach(([seatId, ref]) => {
+            ref.transaction(function (data) {
+                if (data && data.heldBy === currentUser?.uid && data.status === 'held') {
+                    return { status: 'available', heldBy: null, heldAt: null, expiresAt: null };
+                }
+                return data;
+            });
+        });
+    }
 });
-
-function returnToHomepage() {
-    location.href = '../index.html'
-}
-function fooddrink() {
-    location.href = './food&drink.html'
-}
-function theCube() {
-    location.href = './thecube.html'
-}
-function login() {
-    location.href = './login.html'
-}

@@ -4,53 +4,377 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Cinema Access</title>
-    <link rel="stylesheet" href="../css/login.css">
+    <title>Login - CinemaAccess</title>
     <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/12.4.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500&display=swap');
+
+        :root {
+            --bg: #070b14;
+            --surface: #0e1520;
+            --border: rgba(255,255,255,0.07);
+            --accent: #e8ff47;
+            --accent-dim: rgba(232,255,71,0.12);
+            --muted: rgba(255,255,255,0.45);
+            --text: #ffffff;
+            --red: #ff4545;
+            --input-bg: rgba(255,255,255,0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Ambient background blobs */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -20%;
+            left: -10%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(232,255,71,0.06) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        body::after {
+            content: '';
+            position: fixed;
+            bottom: -20%;
+            right: -10%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(100,120,255,0.07) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .back-button {
+            position: fixed;
+            top: 24px;
+            left: 24px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            z-index: 10;
+        }
+        .back-button:hover { background: rgba(255,255,255,0.1); }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 40px;
+            width: 100%;
+            max-width: 440px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 32px;
+        }
+        .logo .mark {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #ff3d00, #ff8a00);
+            flex-shrink: 0;
+        }
+        .logo-text {
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 18px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Toggle */
+        .toggle-wrapper {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 4px;
+            display: flex;
+            margin-bottom: 32px;
+            position: relative;
+        }
+        .toggle-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 9px;
+            transition: all 0.25s;
+            position: relative;
+            z-index: 1;
+        }
+        .toggle-btn.active {
+            background: var(--accent);
+            color: #070b14;
+            font-weight: 600;
+        }
+
+        /* Panel switching */
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        /* Auth mode switcher (Login / Sign Up) */
+        .auth-mode {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 28px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0;
+        }
+        .auth-mode-btn {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            padding-bottom: 14px;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
+            transition: all 0.2s;
+        }
+        .auth-mode-btn.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+
+        h2 {
+            font-family: 'Syne', sans-serif;
+            font-size: 26px;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+        .subtitle {
+            color: var(--muted);
+            font-size: 14px;
+            margin-bottom: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 8px;
+        }
+        input {
+            width: 100%;
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input:focus { border-color: rgba(232,255,71,0.4); }
+        input::placeholder { color: rgba(255,255,255,0.2); }
+
+        .btn-submit {
+            width: 100%;
+            padding: 14px;
+            background: var(--accent);
+            color: #070b14;
+            border: none;
+            border-radius: 10px;
+            font-family: 'Syne', sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: all 0.2s;
+            letter-spacing: 0.3px;
+        }
+        .btn-submit:hover { background: #d4eb30; transform: translateY(-1px); }
+        .btn-submit:active { transform: translateY(0); }
+        .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .btn-admin {
+            background: rgba(255,255,255,0.08);
+            color: var(--text);
+        }
+        .btn-admin:hover { background: rgba(255,255,255,0.14); }
+
+        .error-msg {
+            background: rgba(255,69,69,0.1);
+            border: 1px solid rgba(255,69,69,0.3);
+            color: #ff8080;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            display: none;
+        }
+        .error-msg.show { display: block; }
+
+        .success-msg {
+            background: rgba(232,255,71,0.08);
+            border: 1px solid rgba(232,255,71,0.25);
+            color: var(--accent);
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            display: none;
+        }
+        .success-msg.show { display: block; }
+
+        .admin-note {
+            text-align: center;
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 18px;
+            padding-top: 18px;
+            border-top: 1px solid var(--border);
+        }
+
+        /* Spinner inside button */
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(7,11,20,0.3);
+            border-top-color: #070b14;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 480px) {
+            .card { padding: 28px 20px; }
+            h2 { font-size: 22px; }
+        }
+    </style>
 </head>
 
 <body>
-    <div class="login-container">
-        <button class="back-button" onclick="goBackToHome()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M19 12H5M12 19l-7-7 7-7" />
-            </svg>
-        </button>
+    <button class="back-button" onclick="goBackToHome()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+        </svg>
+    </button>
 
+    <div class="card">
         <div class="logo">
             <div class="mark"></div>
             <div class="logo-text">CinemaAccess</div>
         </div>
 
-        <h1>Welcome Back</h1>
-        <p class="subtitle">Sign into Cinema Access</p>
+        <!-- Toggle: User / Admin -->
+        <div class="toggle-wrapper">
+            <button class="toggle-btn active" id="toggleUser" onclick="switchPanel('user')">For Guests</button>
+            <button class="toggle-btn" id="toggleAdmin" onclick="switchPanel('admin')">Staff / Admin</button>
+        </div>
 
-        <h5 style="display: flex;justify-content: center;color: white;margin-bottom: 15px;font-weight: lighter;">
-            This Login page is for staffs only
-        </h5>
-
-        <form id="loginForm">
-            <div class="form-group">
-                <label for="email">Email Address</label>
-                <input type="email" id="email" placeholder="ogunmekponsarafa@example.com" required />
+        <!-- USER PANEL -->
+        <div class="panel active" id="panelUser">
+            <div class="auth-mode">
+                <button class="auth-mode-btn active" id="modeLogin" onclick="switchMode('login')">Log In</button>
+                <button class="auth-mode-btn" id="modeSignup" onclick="switchMode('signup')">Sign Up</button>
             </div>
 
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" placeholder="Enter your password" required />
+            <div class="error-msg" id="userError"></div>
+            <div class="success-msg" id="userSuccess"></div>
+
+            <!-- Login Form -->
+            <div id="loginForm">
+                <h2>Welcome Back</h2>
+                <p class="subtitle">Sign in to your account</p>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="loginEmail" placeholder="you@example.com" />
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" placeholder="Enter your password" />
+                </div>
+                <button class="btn-submit" id="loginBtn" onclick="loginUser()">Log In</button>
             </div>
 
-            <button type="button" class="btn primary" onclick="login()">Login</button>
-        </form>
+            <!-- Signup Form -->
+            <div id="signupForm" style="display:none;">
+                <h2>Create Account</h2>
+                <p class="subtitle">Join CinemaAccess today</p>
+                <div class="form-group">
+                    <label>Display Name</label>
+                    <input type="text" id="signupName" placeholder="Your name" />
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="signupEmail" placeholder="you@example.com" />
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="signupPassword" placeholder="Min. 6 characters" />
+                </div>
+                <button class="btn-submit" id="signupBtn" onclick="signupUser()">Create Account</button>
+            </div>
+        </div>
 
-        <h5 style="margin-top: 20px;display: flex;justify-content: center;color: red;">
-            No account needed to buy tickets. Admin access only.
-        </h5>
+        <!-- ADMIN PANEL -->
+        <div class="panel" id="panelAdmin">
+            <h2>Staff Access</h2>
+            <p class="subtitle">Admin login — authorized personnel only</p>
+
+            <div class="error-msg" id="adminError"></div>
+
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="adminEmail" placeholder="staff@cinemaaccess.com" />
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="adminPassword" placeholder="Enter your password" />
+            </div>
+            <button class="btn-submit btn-admin" id="adminBtn" onclick="loginAdmin()">Sign In as Staff</button>
+
+            <p class="admin-note">This area is for CinemaAccess staff only.<br>Guests — switch to the Guests tab.</p>
+        </div>
     </div>
 
+    <script src="../javascript/login.js"></script>
 </body>
-
 </html>
-<script src="../javascript/login.js"></script>

@@ -3,153 +3,178 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Admin Dashboard — CinemaAccess</title>
     <link rel="stylesheet" href="../css/adminpage.css">
     <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-database-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/12.4.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.5.0/firebase-auth-compat.js"></script>
 </head>
 <body>
-    
-   <header>
-    <div class="logo">
-      <span class="mark" aria-hidden></span>
-      CinemaAccess
-      <span class="admin-badge">ADMIN DASHBOARD</span>
+
+    <header>
+        <div class="logo">
+            <span class="mark" aria-hidden></span>
+            CinemaAccess
+            <span class="admin-badge">ADMIN DASHBOARD</span>
+        </div>
+        <div>
+            <button class="btn" onclick="logout()">Logout</button>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Movies Section -->
+        <section class="section">
+            <div class="section-header">
+                <h2>Movies Management</h2>
+                <button class="btn primary" onclick="openAddMovieModal()">+ Add Movie</button>
+            </div>
+            <div class="movies-grid" id="moviesGrid">
+                <div class="empty-state">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+                    </svg>
+                    <p>No movies added yet. Click "Add Movie" to get started.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Orders Section -->
+        <section class="section">
+            <div class="section-header">
+                <h2>Recent Orders</h2>
+                <button class="btn" onclick="orders()" style="font-size:12px;padding:8px 14px;">↻ Refresh</button>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Customer</th>
+                            <th>Movie</th>
+                            <th>Seats</th>
+                            <th>Showtime</th>
+                            <th>Items</th>
+                            <th>Date</th>
+                            <th>Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersTableBody">
+                        <tr><td colspan="8" style="text-align:center;padding:40px;color:rgba(255,255,255,0.4);">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Cube Requests Section -->
+        <section class="section">
+            <div class="section-header">
+                <h2>Private Cinema Requests (The Cube)</h2>
+                <button class="btn" onclick="requests()" style="font-size:12px;padding:8px 14px;">↻ Refresh</button>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Request ID</th>
+                            <th>Full Name</th>
+                            <th>Phone Number</th>
+                            <th>Email Address</th>
+                            <th>Time</th>
+                            <th>Request Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cubeRequestsTableBody">
+                        <tr><td colspan="6" style="text-align:center;padding:40px;color:rgba(255,255,255,0.4);">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
     </div>
-    <div>
-      <button class="btn" onclick="logout()">Logout</button>
+
+    <!-- Add / Edit Movie Modal -->
+    <div id="addMovieModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Add New Movie</h2>
+                <button class="close-btn" onclick="closeAddMovieModal()">&times;</button>
+            </div>
+
+            <form id="addMovieForm">
+                <div class="form-group">
+                    <label for="movieName">Movie Name *</label>
+                    <input type="text" id="movieName" placeholder="Enter movie name" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="movieGenre">Genre *</label>
+                    <select id="movieGenre" required>
+                        <option value="">Select genre</option>
+                        <option value="Action">Action</option>
+                        <option value="Comedy">Comedy</option>
+                        <option value="Horror">Horror</option>
+                        <option value="Thriller">Thriller</option>
+                        <option value="Romance">Romance</option>
+                        <option value="Sci-Fi">Sci-Fi</option>
+                        <option value="Adventure">Adventure</option>
+                        <option value="Drama">Drama</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="movieStatus">Status *</label>
+                    <select id="movieStatus" required>
+                        <option value="now_showing">Now Showing</option>
+                        <option value="coming_soon">Coming Soon</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="movieDescription">Description</label>
+                    <textarea id="movieDescription" placeholder="Enter movie description"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="movieImage">Movie Poster URL *</label>
+                    <input type="url" id="movieImage" placeholder="https://example.com/poster.jpg" required
+                        oninput="previewPoster(this.value)">
+                    <div id="posterPreview" style="display:none;margin-top:12px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
+                        <img id="posterPreviewImg" src="" alt="Poster preview"
+                            style="width:100%;max-height:300px;object-fit:cover;display:block;">
+                        <div id="posterPreviewError"
+                            style="display:none;padding:12px;color:#ff6b6b;font-size:13px;background:rgba(255,69,69,0.08);">
+                            ⚠️ Could not load image. Check the URL.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="movieTrailer">YouTube Trailer URL or Video ID</label>
+                    <input type="text" id="movieTrailer"
+                        placeholder="https://youtube.com/watch?v=abc123 or just abc123">
+                    <small style="color:rgba(255,255,255,0.35);font-size:12px;margin-top:6px;display:block;">
+                        Paste the full YouTube link or just the video ID (the part after v=)
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="moviePrice">Ticket Price (₦)</label>
+                    <input type="number" id="moviePrice" placeholder="e.g. 3500" min="0">
+                    <small style="color:rgba(255,255,255,0.35);font-size:12px;margin-top:6px;display:block;">
+                        Leave empty for Coming Soon movies
+                    </small>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn" onclick="closeAddMovieModal()">Cancel</button>
+                    <button type="submit" id="modalSubmitBtn" class="btn primary">Add Movie</button>
+                </div>
+            </form>
+        </div>
     </div>
-  </header>
-
-  <div class="container">
-    <!-- Movies Section -->
-    <section class="section">
-      <div class="section-header">
-        <h2>Movies Management</h2>
-        <button class="btn primary" onclick="openAddMovieModal()"0>+ Add Movie</button>
-      </div>
-
-      <div class="movies-grid" id="moviesGrid">
-        <!-- Movies will be dynamically loaded here from Firebase -->
-        <div class="empty-state">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
-          </svg>
-          <p>No movies added yet. Click "Add Movie" to get started.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Orders Section -->
-    <section class="section">
-      <div class="section-header">
-        <h2>Recent Orders</h2>
-      </div>
-
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Order ID</th>
-              <th>Customer Name</th>
-              <th>Movie</th>
-              <th>Items</th>
-              <th>Date & Time</th>
-              <th>Amount</th>
-            </tr>
-          </thead>
-          <tbody id="ordersTableBody">
-            <!-- Orders will be dynamically loaded here from Firebase -->
-            <tr>
-              <td colspan="7" class="empty-state">
-                <div>No orders found</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Private Booking Requests Section -->
-    <section class="section">
-      <div class="section-header">
-        <h2>Private Cinema Requests (The Cube)</h2>
-      </div>
-
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Request ID</th>
-              <th>Full Name</th>
-              <th>Phone Number</th>
-              <th>Email Address</th>
-              <th>Time</th>
-              <th>Request Details</th>
-            </tr>
-          </thead>
-          <tbody id="cubeRequestsTableBody">
-            <!-- Cube requests will be dynamically loaded here from Firebase -->
-            <tr>
-              <td colspan="6" class="empty-state">
-                <div>No requests found</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-
-  <!-- Add Movie Modal -->
-  <div id="addMovieModal" class="modal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>Add New Movie</h2>
-        <button class="close-btn" onclick="closeAddMovieModal()">&times;</button>
-      </div>
-
-      <form id="addMovieForm">
-        <div class="form-group">
-          <label for="movieName">Movie Name *</label>
-          <input type="text" id="movieName" placeholder="Enter movie name" required>
-        </div>
-
-        <div class="form-group">
-          <label for="movieGenre">Genre *</label>
-          <select id="movieGenre" required>
-            <option value="">Select genre</option>
-            <option value="Action">Action</option>
-            <option value="Comedy">Comedy</option>
-            <option value="Horror">Horror</option>
-            <option value="Thriller">Thriller</option>
-            <option value="Romance">Romance</option>
-            <option value="Sci-Fi">Sci-Fi</option>
-            <option value="Adventure">Coming Soon</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="movieDescription">Description *</label>
-          <textarea id="movieDescription" placeholder="Enter movie description" required></textarea>
-        </div>
-
-       <div class="form-group">
-          <label>Movie Poster *</label>
-          <div class="file-input-wrapper">
-            <input type="url" id="movieImage" placeholder="Enter image URL (e.g., https://example.com/image.jpg)" required>
-          </div>
-        </div>
-
-        <div class="form-actions">
-          <button type="button" class="btn" onclick="closeAddMovieModal()">Cancel</button>
-          <button type="submit" class="btn primary">Add Movie</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
 
 </body>
 </html>

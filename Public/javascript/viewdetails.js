@@ -1,4 +1,3 @@
-// Your web app's Firebase configuration
 const firebaseConfig = {
     apiKey: "AIzaSyDenSLU1RCWSP54VduQo6ho6QTQEjHSBiI",
     authDomain: "cinemaaccess-6710a.firebaseapp.com",
@@ -306,7 +305,6 @@ function bookTicket(movieIds) {
     const showdate = document.getElementById('showdate').value;
     const showtime = document.getElementById('showtime').value;
     
-    // Validate selections
     if (state === 'Select State' || !state) {
         alert('Please select a state');
         return;
@@ -323,9 +321,15 @@ function bookTicket(movieIds) {
         alert('Please select a show time');
         return;
     }
-    
-    
-   location.href = `./bookticket.html?movieId=${movieIds}`;
+   const params = new URLSearchParams({
+        movieId:  movieIds,
+        state:    state,
+        cinema:   cinema,
+        showdate: showdate,
+        showtime: showtime
+    });
+ 
+    location.href = `./bookticket.html?${params.toString()}`;
 
 }
 function returnToHomepage() {
